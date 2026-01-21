@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-select=none">
+    <title>Geometry Dash - Pro Level System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@700&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0; padding: 0; background-color: #050505;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; color: white; font-family: 'Poppins', sans-serif;
+            overflow: hidden; touch-action: manipulation;
+        }
+
+        #gameContainer {
+            position: relative; width: 800px; height: 450px;
+            background: #000; border: 3px solid #333; border-radius: 15px;
+            overflow: hidden; box-shadow: 0 0 60px rgba(0,255,255,0.2);
+        }
+
+        canvas { display: block; width: 100%; height: 100%; }
+
+        .ui-layer {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; justify-content: center;
+            align-items: center; background: rgba(0, 0, 0, 0.94); z-index: 10;
+        }
+
+        .hidden { display: none !important; }
+
+        h1 { font-size: 36px; color: #00FFFF; text-shadow: 0 0 25px #00FFFF; margin-bottom: 10px; }
+        h2 { font-size: 14px; color: #888; text-transform: uppercase; margin: 8px 0; letter-spacing: 2px; }
+
+        .selection-grid {
+            display: grid; grid-template-columns: repeat(6, 1fr);
+            gap: 12px; margin-bottom: 20px; max-height: 140px; 
+            overflow-y: auto; padding: 15px; background: rgba(255,255,255,0.03);
+            border-radius: 12px; border: 1px solid #222;
+        }
+
+        .skin-option {
+            width: 45px; height: 45px; border: 2px solid #333; cursor: pointer;
+            display: flex; justify-content: center; align-items: center; 
+            background: #111; transition: 0.2s; border-radius: 6px;
+        }
+        .skin-option.selected { border-color: #00FFFF; box-shadow: 0 0 20px #00FFFF; background: #1a1a1a; }
+
+        .map-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 20px; }
+
+        .map-btn {
+            padding: 8px 18px; background: #222; border: 1px solid #444;
+            color: #eee; cursor: pointer; font-size: 11px; border-radius: 8px;
+        }
+        .map-btn.selected { background: #00FFFF; color: #000; font-weight: bold; box-shadow: 0 0 15px #00FFFF; }
+
+        .play-btn {
+            padding: 16px 70px; font-size: 24px; background: #00FF00;
+            border: none; color: #000; font-weight: bold; cursor: pointer; 
+            border-radius: 12px; box-shadow: 0 6px 0 #008800; transition: 0.1s;
+        }
+
+        #pauseBtn, #helpBtn {
+            position: absolute; width: 45px; height: 45px;
+            background: rgba(255,255,255,0.05); border: 2px solid rgba(0,255,255,0.4); 
+            border-radius: 12px; color: #00FFFF; z-index: 20; cursor: pointer;
+            display: flex; justify-content: center; align-items: center; font-weight: bold;
+        }
+        #pauseBtn { top: 15px; right: 15px; }
+        #helpBtn { top: 15px; left: 15px; font-size: 20px; }
+
+        #scoreBoard {
+            position: absolute; top: 25px; left: 50%; transform: translateX(-50%);
+            font-family: 'Press Start 2P', cursive; font-size: 22px; z-index: 5;
+            color: #fff; text-shadow: 0 0 10px #00FFFF;
+        }
+        
+        .help-box { text-align: center; color: #ccc; line-height: 1.6; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <div id="scoreBoard" class="hidden">0000</div>
+    <div id="pauseBtn" class="hidden">II</div>
+    <div id="helpBtn" onclick="toggleHelp()">?</div>
+
+    <div id="mainMenu" class="ui-layer">
+        <h1>GEOMETRY DASH</h1>
+        <h2>Select Icon</h2>
+        <div class="selection-grid" id="skinSelector"></div>
+        <h2>Select Map</h2>
+        <div class="map-grid" id="mapSelector"></div>
+        <button class="play-btn" onclick="startGame()">LET'S GO</button>
+    </div>
+
+    <div id="helpMenu" class="ui-layer hidden">
+        <h1>HOW TO PLAY</h1>
+        <div class="help-box">
+            <p>• PC: Press <b>SPACE</b> or <b>UP ARROW</b> to Jump.</p>
+            <p>• PHONE: <b>TAP ANYWHERE</b> on the screen to Jump.</p>
+            <p>• ESC: Press <b>ESC</b> or <b>II</b> button to Pause.</p>
+            <p>• GOAL: Reach <b>5000 SCORE</b> to unlock next LVL!</p>
+        </div>
+        <button class="play-btn" style="margin-top:20px; background:#00FFFF;" onclick="toggleHelp()">GOT IT</button>
+    </div>
+
+    <div id="pauseMenu" class="ui-layer hidden">
+        <h1 style="color: #FFCC00;">PAUSED</h1>
+        <button class="play-btn" style="margin-bottom: 15px; background: #00FFFF;" onclick="resumeGame()">RESUME</button>
+        <button class="play-btn" style="background:#ff4444;" onclick="returnToMenu()">QUIT</button>
+    </div>
+
+    <div id="gameOverScreen" class="ui-layer hidden">
+        <h1 style="color:#ff4444;">CRASHED</h1>
+        <button class="play-btn" onclick="startGame()">RETRY</button>
+        <button class="play-btn" style="margin-top:15px; background:#888;" onclick="returnToMenu()">MENU</button>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="450"></canvas>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const ui = {
+        main: document.getElementById('mainMenu'),
+        pause: document.getElementById('pauseMenu'),
+        over: document.getElementById('gameOverScreen'),
+        help: document.getElementById('helpMenu'),
+        score: document.getElementById('scoreBoard'),
+        pBtn: document.getElementById('pauseBtn'),
+        hBtn: document.getElementById('helpBtn'),
+        skinS: document.getElementById('skinSelector'),
+        mapS: document.getElementById('mapSelector')
+    };
+
+    const skins = [];
+    const colors = ['#00FFFF', '#FF00FF', '#FFFF00', '#00FF00', '#FF5500', '#FFFFFF', '#FF3333', '#AA00FF'];
+    // أنواع الرموز الجديدة المعقدة
+    const types = ['atomic', 'glitch', 'shield', 'vortex', 'techno', 'circuit', 'shuriken', 'portal', 'zenith', 'omega', 'matrix', 'core'];
+    for(let i=0; i<24; i++) { skins.push({ color: colors[i % colors.length], type: types[i % types.length] }); }
+
+    const maps = [
+        { name: 'Stereo Madness', bg: '#001a33', f: '#004488', spd: 5.5 },
+        { name: 'Crimson Peak', bg: '#330000', f: '#880000', spd: 7.2 },
+        { name: 'Emerald Wild', bg: '#002200', f: '#006600', spd: 8.0 },
+        { name: 'Cosmic Silent', bg: '#0a001a', f: '#330066', spd: 9.0 },
+        { name: 'Neon Night', bg: '#000', f: '#00FFFF', spd: 10.5 }
+    ];
+
+    let selectedSkin = 0, selectedMap = 0;
+    let gameRunning = false, isPaused = false;
+    let score = 0, gameSpeed = 5, frameCount = 0;
+    const player = { x: 130, y: 300, w: 32, h: 32, dy: 0, g: 0.75, jump: -12.5, rot: 0, ground: false };
+    const obstacles = [];
+
+    function refreshSelectors() {
+        ui.skinS.innerHTML = '';
+        skins.forEach((s, i) => {
+            const div = document.createElement('div');
+            div.className = `skin-option ${i === selectedSkin ? 'selected' : ''}`;
+            div.onclick = (e) => { e.stopPropagation(); selectedSkin = i; refreshSelectors(); };
+            const c = document.createElement('canvas'); c.width = 40; c.height = 40;
+            drawIcon(c.getContext('2d'), 20, 20, 28, s);
+            div.appendChild(c); ui.skinS.appendChild(div);
+        });
+        ui.mapS.innerHTML = '';
+        maps.forEach((m, i) => {
+            const b = document.createElement('button');
+            b.className = `map-btn ${i === selectedMap ? 'selected' : ''}`;
+            b.innerText = m.name;
+            b.onclick = (e) => { e.stopPropagation(); selectedMap = i; refreshSelectors(); };
+            ui.mapS.appendChild(b);
+        });
+    }
+
+    const triggerJump = () => { if(gameRunning && !isPaused && player.ground) { player.dy = player.jump; player.ground = false; } };
+    window.addEventListener('keydown', (e) => { 
+        if(e.code === 'Space' || e.code === 'ArrowUp') triggerJump();
+        if(e.code === 'Escape' && gameRunning) togglePause();
+    });
+    canvas.addEventListener('touchstart', (e) => { e.preventDefault(); triggerJump(); });
+    canvas.addEventListener('mousedown', triggerJump);
+    ui.pBtn.onclick = (e) => { e.stopPropagation(); togglePause(); };
+
+    function toggleHelp() { ui.help.classList.toggle('hidden'); }
+    function togglePause() { isPaused = !isPaused; ui.pause.classList.toggle('hidden', !isPaused); if(!isPaused) requestAnimationFrame(update); }
+    function resumeGame() { isPaused = false; ui.pause.classList.add('hidden'); requestAnimationFrame(update); }
+
+    function startGame() {
+        ui.main.classList.add('hidden'); ui.pause.classList.add('hidden'); ui.over.classList.add('hidden');
+        ui.score.classList.remove('hidden'); ui.pBtn.classList.remove('hidden'); ui.hBtn.classList.add('hidden');
+        player.y = 300; player.dy = 0; player.rot = 0; obstacles.length = 0;
+        score = 0; gameSpeed = maps[selectedMap].spd; gameRunning = true; isPaused = false;
+        update();
+    }
+
+    function returnToMenu() {
+        gameRunning = false; isPaused = false;
+        ui.pause.classList.add('hidden'); ui.over.classList.add('hidden');
+        ui.score.classList.add('hidden'); ui.pBtn.classList.add('hidden');
+        ui.main.classList.remove('hidden'); ui.hBtn.classList.remove('hidden');
+        refreshSelectors(); drawBG(); 
+    }
+
+    function update() {
+        if(!gameRunning || isPaused) return;
+        ctx.clearRect(0,0,800,450);
+        drawBG();
+        
+        player.dy += player.g; player.y += player.dy;
+        if(player.y + player.h > 380) {
+            player.y = 380 - player.h; player.dy = 0; player.ground = true;
+            player.rot = Math.round(player.rot / (Math.PI/2)) * (Math.PI/2);
+        } else { player.rot += 0.22; player.ground = false; }
+        
+        ctx.save();
+        ctx.shadowBlur = 15; ctx.shadowColor = skins[selectedSkin].color;
+        ctx.translate(player.x+player.w/2, player.y+player.h/2); ctx.rotate(player.rot);
+        drawIcon(ctx, 0, 0, player.w, skins[selectedSkin]);
+        ctx.restore();
+        
+        handleObstacles();
+        score += 2; ui.score.innerText = score.toString().padStart(4, '0');
+
+        if(score >= 5000) {
+            score = 0;
+            selectedMap = (selectedMap + 1) % maps.length;
+            gameSpeed = maps[selectedMap].spd;
+            obstacles.length = 0;
+            ctx.fillStyle = "white";
+            ctx.fillRect(0,0,800,450);
+        }
+
+        requestAnimationFrame(update);
+    }
+
+    // --- الدالة المحدثة للأيقونات المعقدة ---
+    function drawIcon(c, x, y, size, s) {
+        const half = size / 2;
+        // القاعدة
+        c.fillStyle = s.color;
+        c.fillRect(x - half, y - half, size, size);
+        c.strokeStyle = '#000';
+        c.lineWidth = size * 0.08;
+        c.strokeRect(x - half, y - half, size, size);
+
+        c.beginPath();
+        c.strokeStyle = 'rgba(0,0,0,0.7)';
+        c.lineWidth = size * 0.05;
+
+        // رسم الرموز المعقدة بناءً على النوع
+        switch(s.type) {
+            case 'atomic':
+                c.strokeRect(x-half+4, y-half+4, size-8, size-8);
+                c.arc(x, y, size/4, 0, Math.PI*2);
+                break;
+            case 'vortex':
+                for(let i=0; i<4; i++) {
+                    c.strokeRect(x - (half-(i*3)), y - (half-(i*3)), size-(i*6), size-(i*6));
+                }
+                break;
+            case 'techno':
+                c.moveTo(x-half, y); c.lineTo(x+half, y);
+                c.moveTo(x, y-half); c.lineTo(x, y+half);
+                c.strokeRect(x-size/4, y-size/4, size/2, size/2);
+                break;
+            case 'shield':
+                c.moveTo(x-half, y-half); c.lineTo(x+half, y+half);
+                c.moveTo(x+half, y-half); c.lineTo(x-half, y+half);
+                c.strokeRect(x-size/6, y-size/6, size/3, size/3);
+                break;
+            case 'circuit':
+                c.strokeRect(x-size/3, y-size/3, size/1.5, size/1.5);
+                c.arc(x, y, size/8, 0, Math.PI*2);
+                break;
+            case 'omega':
+                c.moveTo(x-half+2, y); c.lineTo(x+half-2, y);
+                c.strokeRect(x-half+6, y-half+6, size-12, size-12);
+                c.strokeRect(x-2, y-2, 4, 4);
+                break;
+            case 'shuriken':
+                c.moveTo(x, y-half); c.lineTo(x, y+half);
+                c.arc(x, y, size/3, 0, Math.PI*2);
+                break;
+            case 'matrix':
+                for(let i=1; i<4; i++) {
+                   c.moveTo(x-half+(i*8), y-half); c.lineTo(x-half+(i*8), y+half);
+                }
+                break;
+            default:
+                c.strokeRect(x-size/4, y-size/4, size/2, size/2);
+                c.moveTo(x-half, y-half); c.lineTo(x+half, y+half);
+        }
+        c.stroke();
+        
+        // إضافة لمعان داخلي
+        c.strokeStyle = 'rgba(255,255,255,0.3)';
+        c.strokeRect(x-half+2, y-half+2, size-4, size-4);
+    }
+
+    function drawBG() {
+        const m = maps[selectedMap];
+        const g = ctx.createLinearGradient(0,0,0,450);
+        g.addColorStop(0, '#000'); g.addColorStop(1, m.bg);
+        ctx.fillStyle = g; ctx.fillRect(0,0,800,450);
+        ctx.fillStyle = m.f; ctx.fillRect(0, 380, 800, 70);
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(0, 380, 800, 2);
+    }
+
+    function handleObstacles() {
+        frameCount++;
+        let rate = Math.floor(75 / (gameSpeed/5));
+        if(frameCount % rate === 0) {
+            const type = Math.random() > 0.5 ? 'tall' : 'block';
+            obstacles.push({x: 800, y: 380, w: 25, h: type === 'tall' ? 45 : 30, type: type});
+        }
+        for(let i=0; i<obstacles.length; i++) {
+            let o = obstacles[i]; o.x -= gameSpeed;
+            ctx.shadowBlur = 10; ctx.shadowColor = '#fff';
+            ctx.fillStyle = '#fff';
+            if(o.type === 'tall') {
+                ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x+o.w/2, o.y-o.h); ctx.lineTo(o.x+o.w, o.y); ctx.closePath(); ctx.fill();
+            } else {
+                ctx.fillRect(o.x, o.y-o.h, o.w, o.h);
+                ctx.strokeStyle = "#000"; ctx.strokeRect(o.x, o.y-o.h, o.w, o.h);
+            }
+            ctx.shadowBlur = 0;
+            if(player.x < o.x+o.w-4 && player.x+player.w > o.x+4 && player.y+player.h > o.y-o.h+4) {
+                gameRunning = false; ui.over.classList.remove('hidden');
+            }
+            if(o.x < -50) obstacles.splice(i,1);
+        }
+    }
+
+    refreshSelectors();
+    drawBG();
+</script>
+</body>
+</html>
